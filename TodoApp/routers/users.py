@@ -46,7 +46,7 @@ class UserVerification(BaseModel):
 
 
 @router.get('/', status_code=status.HTTP_200_OK)
-async def get_user(user: user_dependency, db: db_dependency):
+async def get_user(request: Request, user: user_dependency, db: db_dependency):
     user = await get_current_user(request.cookies.get('access_token'))
     if user is None:
         raise HTTPException(status_code=401, detail='Authentication Failed')
@@ -76,12 +76,31 @@ async def change_phone_number(user: user_dependency, db: db_dependency, phone_nu
     db.commit()
 
 
+# @router.get("/edit-password", response_class=HTMLResponse)
+# async def render_edit_password_page(request: Request):
+#     print(request.cookies.get("access_token"))
+#     user = await get_current_user(request.cookies.get("access_token"))
+#     return templates.TemplateResponse(
+#         "edit-user-password.html",
+#         {"request": request, "user": user, "msg": ""}
+#     )
+
 @router.get("/edit-password", response_class=HTMLResponse)
-async def render_edit_password_page(request: Request, user: user_dependency):
-    print("user", user)
+async def render_edit_password_page(request: Request):
+
+    token = request.cookies.get('access_token')
+
+    user = await get_current_user(token)
+    
+
     return templates.TemplateResponse(
-        "edit-user-password.html",
-        {"request": request, "user": user, "msg": ""}
+    request=request,
+    name="edit-user-password.html",
+    context={
+        "request": request,
+        "user": user,
+        "msg": ""
+        }   
     )
 
 @router.post("/edit-password", response_class=HTMLResponse)
@@ -91,8 +110,11 @@ async def user_password_change(
     password: str = Form(...),
     password2: str = Form(...),
     db: Session = Depends(get_db),
-    user: dict = Depends(get_current_user)
 ):
+    
+    token = request.cookies.get('access_token')
+    user = await get_current_user(token)
+    
     user_data = db.query(models.Users).filter(
         models.Users.username == username
     ).first()
@@ -105,10 +127,11 @@ async def user_password_change(
         msg = "Password updated"
 
     return templates.TemplateResponse(
-        "edit-user-password.html",
-        {
-            "request": request,
-            "user": user,
-            "msg": msg
-        }
-    )
+    request=request,
+    name="edit-user-password.html",
+    context={
+        "request": request,
+        "user": user,
+        "msg": msg
+    }
+)
